@@ -1,3 +1,7 @@
+## [1.9.2] - 2026-12-01
+
+- Route staging/production jobs to dedicated runner pools, coordinate shared host deployment leases and remove per-deploy image pruning. Preserve health checks, migrations and runtime contracts.
+
 ## [1.9.1] - 2026-12-01
 
 - Use warm base-image and BuildKit cache for staging pushes, manual upstream refresh, and record 300-second deployment SLO including queue. Keep shared API/worker bake, bound branch lookup, use develop infrastructure in staging and distinguish superseded commits from actual deployments.
