@@ -3,12 +3,15 @@ name: Deploy Dhole DataExtraction - Production
 on:
   push:
     branches: [master]
+  pull_request:
+    branches: [master]
   workflow_dispatch:
 permissions:
+  actions: read
   contents: write
   packages: read
 concurrency:
-  group: dhole-dataextraction-production
+  group: dhole-dataextraction-production-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: false
 env:
   COMPOSE_FILE: .dhole-system/deploy/docker-compose.services.yml
@@ -17,6 +20,7 @@ env:
   COMPOSE_PROJECT: dhole
 jobs:
   freshness:
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -36,22 +40,11 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Skipping superseded release ${GITHUB_SHA}; latest commit is $current"
           fi
-  deploy:
-    needs: freshness
-    if: needs.freshness.outputs.deploy == 'true'
-    runs-on: [self-hosted, linux, x64, dhole]
-    timeout-minutes: 45
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Load Dhole deployment infrastructure
-        run: |
-          set -euo pipefail
-          rm -rf .dhole-system
-          git clone --depth 1 --branch master https://github.com/CustomCodeCR/DholeSystem.git .dhole-system
-          test -r /opt/dhole/.env
-          echo "DHOLE_ENV_FILE=/opt/dhole/.env" >> "$GITHUB_ENV"
-      - name: Verify production server
-        run: docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -p "$COMPOSE_PROJECT" config -q
       - name: Build API and Workers together (shared BuildKit cache)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -82,10 +75,137 @@ jobs:
               -t "dhole/dataextraction-workers:$SHA_TAG" .
           fi
           echo "Docker build: $(( $(date +%s) - START ))s" >> "$GITHUB_STEP_SUMMARY"
+      - name: Export exact production images
+        run: |
+          set -euo pipefail
+          mkdir -p image-bundle
+          docker save "dhole/dataextraction-api:${GITHUB_SHA::12}" "dhole/dataextraction-workers:${GITHUB_SHA::12}" | gzip -1 > image-bundle/images.tar.gz
+          (cd image-bundle && sha256sum images.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dataextraction-production-images-${{ github.sha }}-${{ github.run_id }}
+          path: image-bundle/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+  deploy:
+    needs: [freshness, build]
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request' && needs.freshness.outputs.deploy == 'true'
+    runs-on: dhole-production
+    timeout-minutes: 45
+    steps:
+      - name: Acquire host deployment lease (shared)
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          lock_dir="$HOME/.local/state/dhole-deploy-locks"
+          mkdir -p "$lock_dir"
+          worker=$PPID
+          while [[ "$worker" -gt 1 && "$(ps -o comm= -p "$worker" | xargs)" != Runner.Worker ]]; do
+            worker="$(ps -o ppid= -p "$worker" | xargs)"
+            [[ "$worker" =~ ^[0-9]+$ ]] || exit 1
+          done
+          [[ "$worker" -gt 1 ]] || { echo "::error::Runner.Worker not found"; exit 1; }
+          worker_start="$(awk '{print $22}' "/proc/$worker/stat")"
+          lease_dir="$(mktemp -d "$RUNNER_TEMP/dhole-lease.XXXXXXXX")"
+          (
+            trap '' HUP
+            exec 9>"$lock_dir/host-infrastructure.lock"
+            flock -s -w 120 9 || exit 1
+            [[ "$(awk '{print $22}' "/proc/$worker/stat" 2>/dev/null)" == "$worker_start" ]] || exit 1
+            touch "$lease_dir/ready"
+            while [[ "$(awk '{print $22}' "/proc/$worker/stat" 2>/dev/null)" == "$worker_start" ]]; do sleep 1; done
+          ) </dev/null >"$lease_dir/keeper.log" 2>&1 &
+          keeper=$!
+          keeper_start="$(awk '{print $22}' "/proc/$keeper/stat")"
+          for attempt in $(seq 1 125); do
+            if [[ -f "$lease_dir/ready" ]] && kill -0 "$keeper" 2>/dev/null; then
+              printf 'DHOLE_DEPLOY_LEASE_PID=%s\nDHOLE_DEPLOY_LEASE_START=%s\nDHOLE_DEPLOY_LEASE_READY=%s\n' "$keeper" "$keeper_start" "$lease_dir/ready" >> "$GITHUB_ENV"
+              echo "Host deployment lease acquired (shared)"
+              exit 0
+            fi
+            kill -0 "$keeper" 2>/dev/null || break
+            sleep 1
+          done
+          echo "::error::Host deployment lease unavailable; no deployment performed"
+          kill "$keeper" 2>/dev/null || true
+          exit 1
+      - name: Record deploy start
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          echo "DHOLE_DEPLOY_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - name: Load Dhole deployment infrastructure
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          set -euo pipefail
+          rm -rf .dhole-system
+          git clone --depth 1 --branch master https://github.com/CustomCodeCR/DholeSystem.git .dhole-system
+          test -r /opt/dhole/.env
+          echo "DHOLE_ENV_FILE=/opt/dhole/.env" >> "$GITHUB_ENV"
+      - name: Verify production server
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -p "$COMPOSE_PROJECT" config -q
+      - name: Download exact production images
+        id: artifact_download
+        uses: actions/download-artifact@v4
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          name: dataextraction-production-images-${{ github.sha }}-${{ github.run_id }}
+          path: image-bundle
+      - name: Clear partial artifact before retry
+        if: ${{ !cancelled() && steps.artifact_download.outcome != 'success' }}
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          rm -rf image-bundle
+      - name: Retry exact production image download
+        if: ${{ !cancelled() && steps.artifact_download.outcome != 'success' }}
+        uses: actions/download-artifact@v4
+        timeout-minutes: 1
+        with:
+          name: dataextraction-production-images-${{ github.sha }}-${{ github.run_id }}
+          path: image-bundle
+      - name: Load verified production images
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          set -euo pipefail
+          (cd image-bundle && sha256sum -c SHA256SUMS)
+          docker load -i image-bundle/images.tar.gz
+          for image in dhole/dataextraction-api dhole/dataextraction-workers; do
+            exact="$image:${GITHUB_SHA::12}"
+            docker image inspect "$exact" >/dev/null
+            docker tag "$exact" "$image:latest"
+            test "$(docker image inspect -f '{{.Id}}' "$image:latest")" = "$(docker image inspect -f '{{.Id}}' "$exact")"
+          done
+          rm -rf image-bundle
       - name: Deploy DataExtraction
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never dataextraction-api dataextraction-workers
           docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -p "$COMPOSE_PROJECT" ps dataextraction-api dataextraction-workers
-      - name: Cleanup old images
-        run: docker image prune -f
+      - name: Record 300 second deployment SLO
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_RESULT: ${{ job.status }}
+        shell: bash
+        run: |
+          set -eu
+          now=$(date +%s)
+          created=$(curl -fsS --max-time 5 -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["created_at"])' 2>/dev/null || true)
+          if [[ -n "$created" ]]; then
+            elapsed=$((now - $(date -d "$created" +%s)))
+            scope="workflow (includes queue)"
+          else
+            elapsed=$((now - ${DHOLE_DEPLOY_STARTED:-$now}))
+            scope="job only (workflow timestamp unavailable)"
+          fi
+          printf '### Deployment SLO\n- Result: %s\n- Elapsed: %ss (%s)\n- Target: <300s\n' "$JOB_RESULT" "$elapsed" "$scope" >> "$GITHUB_STEP_SUMMARY"
+          if (( elapsed >= 300 )); then echo "::warning::Deployment SLO exceeded: ${elapsed}s"; fi

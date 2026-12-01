@@ -1,3 +1,7 @@
+## [1.9.4] - 2026-12-01
+
+- Selectively backport hosted exact-image builds, verified artifact download with retry, host lease, dedicated runner and SLO telemetry. Preserve existing master freshness and runtime gates.
+
 ## [1.8.1] - 2026-11-15 (Optimización de despliegue y protección de releases)
 
 - PATCH DH-20261115-DEPLOY-FASTPATH-146: separa las pruebas del PR del despliegue a producción, omite revisiones master obsoletas antes de ocupar el runner self-hosted y conserva las validaciones de versión y de regresión en CI.
