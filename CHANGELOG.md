@@ -1,3 +1,7 @@
+## [1.9.3] - 2026-12-01
+
+- Offload staging image builds and existing predeploy tests to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.
+
 ## [1.9.2] - 2026-12-01
 
 - Route staging/production jobs to dedicated runner pools, coordinate shared host deployment leases and remove per-deploy image pruning. Preserve health checks, migrations and runtime contracts.
