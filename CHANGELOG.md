@@ -1,3 +1,7 @@
+## [1.9.1] - 2026-12-01
+
+- Use warm base-image and BuildKit cache for staging pushes, manual upstream refresh, and record 300-second deployment SLO including queue. Keep shared API/worker bake, bound branch lookup, use develop infrastructure in staging and distinguish superseded commits from actual deployments.
+
 ## [1.9.0] - 2026-11-16 (Inventario protegido para API Manager)
 
 - MINOR DH-20261116-API-ROUTES-DEFAULTS-165: expone catálogo runtime de rutas por JWT con integrations.thirdparty.manage; no publica ni habilita operaciones externas.

@@ -6,11 +6,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   packages: read
 concurrency:
   group: dhole-dataextraction-staging
   cancel-in-progress: false
 env:
+  DHOLE_REFRESH_BASE_IMAGES: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
   COMPOSE_FILE: .dhole-system/deploy/docker-compose.services.yml
   COMPOSE_OVERRIDE: .dhole-system/deploy/docker-compose.staging.yml
   DHOLE_IMAGE_TAG: staging
@@ -21,12 +23,14 @@ jobs:
     runs-on: [self-hosted, linux, x64, dhole]
     timeout-minutes: 5
     steps:
+      - name: Record deploy start
+        run: echo "DHOLE_DEPLOY_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - name: Skip superseded commits
         id: freshness
         run: |
           set -euo pipefail
-          BRANCH_SHA="$(git ls-remote --heads origin "$GITHUB_REF_NAME" | awk '{print $1}')"
+          BRANCH_SHA="$(timeout 15s git ls-remote --heads origin "$GITHUB_REF_NAME" | awk '{print $1}')"
           if [ -z "$BRANCH_SHA" ]; then
             echo "::error::Cannot resolve current branch HEAD for $GITHUB_REF_NAME"
             exit 1
@@ -42,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf .dhole-system
-          git clone --depth 1 --branch master https://github.com/CustomCodeCR/DholeSystem.git .dhole-system
+          git clone --depth 1 --branch develop https://github.com/CustomCodeCR/DholeSystem.git .dhole-system
           test -r /opt/dhole/.env.staging
           echo "DHOLE_ENV_FILE=/opt/dhole/.env.staging" >> "$GITHUB_ENV"
       - name: Verify staging server
@@ -89,15 +93,15 @@ jobs:
           if docker buildx version >/dev/null 2>&1; then
             # BuildKit executes both final targets together and shares NuGet restore,
             # OCR runtime apt dependencies and cached project compilation layers.
-            docker buildx bake -f .github/docker-bake.hcl --progress=plain
+            docker buildx bake -f .github/docker-bake.hcl --progress=plain --set "*.pull=$DHOLE_REFRESH_BASE_IMAGES"
           else
             # Compatible fallback for runners where the Buildx CLI plugin is absent.
-            docker build --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" \
+            docker build --pull="$DHOLE_REFRESH_BASE_IMAGES" --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" \
               --secret id=github_token,env=GITHUB_TOKEN \
               -f .github/docker/Dockerfile --target api \
               -t "dhole/dataextraction-api:$IMAGE_TAG" \
               -t "dhole/dataextraction-api:$SHA_TAG" .
-            docker build --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" \
+            docker build --pull="$DHOLE_REFRESH_BASE_IMAGES" --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" \
               --secret id=github_token,env=GITHUB_TOKEN \
               -f .github/docker/Dockerfile --target workers \
               -t "dhole/dataextraction-workers:$IMAGE_TAG" \
@@ -113,3 +117,26 @@ jobs:
       - name: Cleanup old images
         if: steps.freshness.outputs.deploy == 'true'
         run: docker image prune -f
+
+      - name: Record 300 second deployment SLO
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_RESULT: ${{ job.status }}
+          DEPLOY_EFFECTIVE: ${{ steps.freshness.outputs.deploy }}
+        shell: bash
+        run: |
+          set -eu
+          if [[ "$DEPLOY_EFFECTIVE" == false ]]; then echo '### Deployment SLO: superseded commit, not deployed' >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          now=$(date +%s)
+          created=$(curl -fsS --max-time 5 -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["created_at"])' 2>/dev/null || true)
+          if [[ -n "$created" ]]; then
+            elapsed=$((now - $(date -d "$created" +%s)))
+            scope="workflow (includes queue)"
+          else
+            elapsed=$((now - ${DHOLE_DEPLOY_STARTED:-$now}))
+            scope="job only (workflow timestamp unavailable)"
+          fi
+          printf '### Deployment SLO\n- Result: %s\n- Elapsed: %ss (%s)\n- Target: <300s\n' "$JOB_RESULT" "$elapsed" "$scope" >> "$GITHUB_STEP_SUMMARY"
+          if (( elapsed >= 300 )); then echo "::warning::Deployment SLO exceeded: ${elapsed}s"; fi
