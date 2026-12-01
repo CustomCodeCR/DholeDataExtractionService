@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeDataExtractionService",
-  "version": "1.9.2",
-  "ecosystemVersion": "1.162.2",
-  "releaseId": "DH-20261201-DEPLOY-RUNNER-POOL",
+  "version": "1.9.3",
+  "ecosystemVersion": "1.162.4",
+  "releaseId": "DH-20261201-DEPLOY-HOSTED-BUILD-WAVE2",
   "releaseStatus": "candidate-ci-staging-pending",
-  "businessReleaseId": "DH-20261201-DEPLOY-RUNNER-POOL"
+  "businessReleaseId": "DH-20261201-DEPLOY-HOSTED-BUILD-WAVE2"
 }
