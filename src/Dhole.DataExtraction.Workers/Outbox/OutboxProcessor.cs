@@ -4,6 +4,7 @@ using CustomCodeFramework.Messaging.Outbox.Processing;
 using CustomCodeFramework.Redis.Streams.Abstractions;
 using CustomCodeFramework.Redis.Streams.Messages;
 using Dhole.DataExtraction.Persistence.DbContexts;
+using Dhole.DataExtraction.Persistence.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dhole.DataExtraction.Workers.Outbox;
@@ -114,6 +115,8 @@ internal sealed class OutboxProcessor(
 
     private string ResolveStreamName(string eventName)
     {
+        if (eventName == AnalyticsChange.EventName)
+            return AnalyticsChange.ResolveStream(configuration);
         if (eventName is "extraction.execution.changed.v1" or "extraction.emailjob.changed.v1" or "extraction.airequest.changed.v1")
             return "dhole.data-extraction.realtime.v1";
         return configuration[$"Redis:Streams:Destinations:{eventName}"]

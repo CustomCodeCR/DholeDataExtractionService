@@ -1,3 +1,7 @@
+## [1.10.0] - 2026-12-02
+
+- Add opt-in transactional Analytics dirty-record hints for extraction executions, email extraction jobs and AI analysis requests. Isolated warehouse stream; no email bodies, documents or credentials. Direct SQL coverage, owner reconciliation, permissions and staging pending.
+
 ## [1.9.3] - 2026-12-01
 
 - Offload staging image builds and existing predeploy tests to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.
