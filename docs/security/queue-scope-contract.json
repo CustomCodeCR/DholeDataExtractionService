@@ -1,0 +1,23 @@
+{
+  "status": "candidate",
+  "endpoints": [
+    {
+      "method": "GET",
+      "route": "/api/data-extraction/email/queue/overview",
+      "scope": "dhole.data-extraction.queue.view-overview",
+      "previousScope": "ai.execution.view"
+    },
+    {
+      "method": "GET",
+      "route": "/api/data-extraction/email/queue/jobs",
+      "scope": "dhole.data-extraction.queue-jobs.view",
+      "previousScope": "ai.execution.view"
+    },
+    {
+      "method": "POST",
+      "route": "/api/data-extraction/email/queue/jobs/{jobId:guid}/retry",
+      "scope": "dhole.data-extraction.queue-jobs.retry",
+      "previousScope": "ai.execution.cancel"
+    }
+  ]
+}

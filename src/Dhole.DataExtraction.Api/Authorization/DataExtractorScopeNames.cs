@@ -2,6 +2,9 @@ namespace Dhole.DataExtraction.Api.Authorization;
 
 internal static class DataExtractorScopeNames
 {
+    public const string QueueOverviewView = "dhole.data-extraction.queue.view-overview";
+    public const string QueueJobsView = "dhole.data-extraction.queue-jobs.view";
+    public const string QueueJobsRetry = "dhole.data-extraction.queue-jobs.retry";
     public const string DevExtractionTest = "data-extraction.dev.extract";
     public const string ExtractionExecute = "data-extraction.extraction.execute";
     public const string ExtractionPreview = "data-extraction.extraction.preview";

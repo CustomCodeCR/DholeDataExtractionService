@@ -1,3 +1,7 @@
+## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Breaking authorization: dedicated scopes for extraction queue overview, job listing and retry; remove AI permission reuse for these endpoints. Keep job state, serializable retry and Pricing duplicate prevention unchanged. Coordinated Auth/Web and staging required.
+
 ## [1.9.3] - 2026-12-01
 
 - Offload staging image builds and existing predeploy tests to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.
