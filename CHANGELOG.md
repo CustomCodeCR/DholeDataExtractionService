@@ -1,3 +1,7 @@
+## [3.0.1] - 2026-12-13 (batch 74 test correction)
+
+- Align recovery authorization tests with the existing integration test project and framework. No runtime contract change.
+
 ## [3.0.0] - 2026-12-13 (breaking candidate batch 74)
 
 - Require an independent machine-only credential for environment reseed, rejecting shared legacy keys and mixed human credentials. Preserve migration, seed and response contracts. Auth secret provisioning and coordinated staging required.
