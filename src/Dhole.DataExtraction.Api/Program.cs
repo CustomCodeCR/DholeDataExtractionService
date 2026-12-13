@@ -15,6 +15,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
+// Match the finite ecosystem header budget for granular JWT claims.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestHeadersTotalSize = 128 * 1024;
+    options.Limits.Http2.MaxRequestHeaderFieldSize = 128 * 1024;
+});
 
 // Docker loads flat variables from /opt/dhole/.env or /opt/dhole/.env.staging.
 // Map the DataExtraction aliases before any service reads the nested configuration.
