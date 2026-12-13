@@ -1,5 +1,6 @@
 ## [5.0.0] - 2026-12-13 (breaking candidate batch 91)
 
+- Separate execution, email job and AI request REST recovery gates; retain the legacy extraction-view requirement and unchanged snapshots. Validate Gateway subscription and recovery in staging.
 - Require dedicated AI payload and reconciliation credentials; send separate Pricing import and learning credentials without redirect forwarding. Existing payload and event contracts retained. Explicit secret provisioning, internal transport and CI/staging required.
 
 ## [4.0.0] - 2026-12-13 (breaking candidate batch 90)

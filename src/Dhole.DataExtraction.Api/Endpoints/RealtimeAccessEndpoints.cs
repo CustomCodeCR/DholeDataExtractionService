@@ -35,7 +35,8 @@ public static class RealtimeAccessEndpoints
                     x.FailedAt
                 }).FirstOrDefaultAsync(ct);
             return snapshot is null ? Results.NotFound() : Results.Ok(snapshot);
-        }).RequireScope(DataExtractorScopeNames.EmailExtractionsView);
+        }).RequireScope(DataExtractorScopeNames.EmailExtractionsView)
+            .RequireScope("dhole.data-extraction.realtime-access.execution.view");
 
         group.MapGet("/emailjob/{id:guid}", async (Guid id, ServiceDbContext db,
             CancellationToken ct) =>
@@ -53,7 +54,8 @@ public static class RealtimeAccessEndpoints
                     x.FinishedAt
                 }).FirstOrDefaultAsync(ct);
             return snapshot is null ? Results.NotFound() : Results.Ok(snapshot);
-        }).RequireScope(DataExtractorScopeNames.EmailExtractionsView);
+        }).RequireScope(DataExtractorScopeNames.EmailExtractionsView)
+            .RequireScope("dhole.data-extraction.realtime-access.emailjob.view");
 
         group.MapGet("/airequest/{id:guid}", async (Guid id, ServiceDbContext db,
             CancellationToken ct) =>
@@ -69,7 +71,8 @@ public static class RealtimeAccessEndpoints
                     x.CompletedAtUtc
                 }).FirstOrDefaultAsync(ct);
             return snapshot is null ? Results.NotFound() : Results.Ok(snapshot);
-        }).RequireScope(DataExtractorScopeNames.EmailExtractionsView);
+        }).RequireScope(DataExtractorScopeNames.EmailExtractionsView)
+            .RequireScope("dhole.data-extraction.realtime-access.airequest.view");
         return app;
     }
 }
