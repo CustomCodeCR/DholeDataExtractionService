@@ -1,3 +1,7 @@
+## [2.1.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Batch 43: require the DataExtraction-specific machine route inventory capability using the canonical data-extraction target. Preserve queue scopes, email ingestion, retries, Pricing duplicate prevention, gRPC and realtime contracts. Coordinated Gateway CI and authenticated staging pending.
+
 ## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
 
 - Breaking authorization: dedicated scopes for extraction queue overview, job listing and retry; remove AI permission reuse for these endpoints. Keep job state, serializable retry and Pricing duplicate prevention unchanged. Coordinated Auth/Web and staging required.
