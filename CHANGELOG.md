@@ -1,3 +1,7 @@
+## [2.2.0] - 2026-12-13 (candidate batch 70)
+
+- Authenticate Storage upload/download with distinct per-operation service credentials from protected configuration, disable redirects and fail closed when a credential is absent. Preserve multipart and storage references; provision matching secrets before coordinated staging deployment.
+
 ## [2.1.0] - 2026-12-12 (partial candidate; not deployable)
 
 - Batch 43: require the DataExtraction-specific machine route inventory capability using the canonical data-extraction target. Preserve queue scopes, email ingestion, retries, Pricing duplicate prevention, gRPC and realtime contracts. Coordinated Gateway CI and authenticated staging pending.

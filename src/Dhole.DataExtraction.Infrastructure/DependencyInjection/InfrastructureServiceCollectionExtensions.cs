@@ -82,7 +82,7 @@ public static class InfrastructureServiceCollectionExtensions
             {
                 client.BaseAddress = new Uri(storageAddress.Trim().TrimEnd('/') + "/");
                 client.Timeout = TimeSpan.FromSeconds(storageTimeoutSeconds);
-            });
+            }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
             services.AddScoped<IExtractionSourceFileStorage, StorageServiceExtractionSourceFileStorage>();
             services.AddScoped<IEmailFileStorage, StorageServiceEmailFileStorage>();
         }
