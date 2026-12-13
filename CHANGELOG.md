@@ -1,3 +1,7 @@
+## [5.0.0] - 2026-12-13 (breaking candidate batch 91)
+
+- Require dedicated AI payload and reconciliation credentials; send separate Pricing import and learning credentials without redirect forwarding. Existing payload and event contracts retained. Explicit secret provisioning, internal transport and CI/staging required.
+
 ## [4.0.0] - 2026-12-13 (breaking candidate batch 90)
 
 - Fourteen authenticated-only email and document operations now require distinct scopes. Preserve handlers, Outbox and extraction contracts. Explicit grant provisioning, consumer audit, CI and staging required.

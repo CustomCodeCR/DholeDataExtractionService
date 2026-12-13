@@ -96,7 +96,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IEmailSecretResolver, EmailSecretResolver>();
         services.AddScoped<IEmailRateClassifier, EmailRateClassifier>();
         services.AddScoped<IEmailAgentResolver, EmailAgentResolver>();
-        services.AddHttpClient<IPricingImportClient, HttpPricingImportClient>();
+        services.AddHttpClient<IPricingImportClient, HttpPricingImportClient>()
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
         services.AddScoped<ExcelDocumentExtractor>();
         services.AddScoped<IDocumentExtractor, LegacyCompatibleExcelDocumentExtractor>();

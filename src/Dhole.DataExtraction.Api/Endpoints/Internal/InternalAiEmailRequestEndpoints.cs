@@ -1,3 +1,4 @@
+using Dhole.DataExtraction.Api.Authorization;
 using System.Text.Json;
 using Dhole.DataExtraction.Application.Abstractions.Services;
 using Dhole.DataExtraction.Domain.Emails;
@@ -26,8 +27,18 @@ public static class InternalAiEmailRequestEndpoints
             "/api/internal/data-extraction/ai-email-requests"
         ).WithTags("Internal AI Email Requests");
 
-        group.MapGet("/{requestId:guid}", GetRequestAsync);
-        group.MapPost("/reconcile", ReconcileRequestsAsync);
+        group.MapGet("/{requestId:guid}", GetRequestAsync)
+            .AllowAnonymous()
+            .AddEndpointFilter(async (context, next) =>
+                AiEmailMachineAuthorization.Allows(context.HttpContext,
+                    context.HttpContext.RequestServices.GetRequiredService<IConfiguration>(), true)
+                    ? await next(context) : Results.Unauthorized());
+        group.MapPost("/reconcile", ReconcileRequestsAsync)
+            .AllowAnonymous()
+            .AddEndpointFilter(async (context, next) =>
+                AiEmailMachineAuthorization.Allows(context.HttpContext,
+                    context.HttpContext.RequestServices.GetRequiredService<IConfiguration>(), false)
+                    ? await next(context) : Results.Unauthorized());
 
         return app;
     }
