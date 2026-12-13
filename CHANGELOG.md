@@ -1,3 +1,40 @@
+## [5.0.1] - 2026-12-13 (reconciliation candidate)
+
+- Preserve master freshness, hosted exact-image build, host lease and deployment SLO; retain candidate environment preparation, granular queue and document authorization, and machine credential separation. CI and coordinated staging pending.
+
+## [5.0.0] - 2026-12-13 (breaking candidate batch 91)
+
+- Separate execution, email job and AI request REST recovery gates; retain the legacy extraction-view requirement and unchanged snapshots. Validate Gateway subscription and recovery in staging.
+- Require dedicated AI payload and reconciliation credentials; send separate Pricing import and learning credentials without redirect forwarding. Existing payload and event contracts retained. Explicit secret provisioning, internal transport and CI/staging required.
+
+## [4.0.0] - 2026-12-13 (breaking candidate batch 90)
+
+- Fourteen authenticated-only email and document operations now require distinct scopes. Preserve handlers, Outbox and extraction contracts. Explicit grant provisioning, consumer audit, CI and staging required.
+
+## [3.0.1] - 2026-12-13 (batch 74 test correction)
+
+- Align recovery authorization tests with the existing integration test project and framework. No runtime contract change.
+
+## [3.0.0] - 2026-12-13 (breaking candidate batch 74)
+
+- Require an independent machine-only credential for environment reseed, rejecting shared legacy keys and mixed human credentials. Preserve migration, seed and response contracts. Auth secret provisioning and coordinated staging required.
+
+## [2.2.0] - 2026-12-13 (candidate batch 70)
+
+- Authenticate Storage upload/download with distinct per-operation service credentials from protected configuration, disable redirects and fail closed when a credential is absent. Preserve multipart and storage references; provision matching secrets before coordinated staging deployment.
+
+## [2.1.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Batch 43: require the DataExtraction-specific machine route inventory capability using the canonical data-extraction target. Preserve queue scopes, email ingestion, retries, Pricing duplicate prevention, gRPC and realtime contracts. Coordinated Gateway CI and authenticated staging pending.
+
+## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Breaking authorization: dedicated scopes for extraction queue overview, job listing and retry; remove AI permission reuse for these endpoints. Keep job state, serializable retry and Pricing duplicate prevention unchanged. Coordinated Auth/Web and staging required.
+
+## [1.9.4] - 2026-12-01
+
+- Selectively backport hosted exact-image builds, verified artifact download with retry, host lease, dedicated runner and SLO telemetry. Preserve existing master freshness and runtime gates.
+
 ## [1.9.3] - 2026-12-01
 
 - Offload staging image builds and existing predeploy tests to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.

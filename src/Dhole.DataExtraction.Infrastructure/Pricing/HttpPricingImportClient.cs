@@ -37,11 +37,17 @@ public sealed class HttpPricingImportClient(
             );
         }
 
+        var importKey = ReadDedicatedKey("Pricing:Internal:ExtractionImportKey", "Pricing:Internal:ExtractionLearningKey");
+        if (importKey is null || endpoint.Scheme is not ("http" or "https") ||
+            !string.Equals(endpoint.AbsolutePath.TrimEnd('/'), "/api/pricing/rate-import-batches/from-extraction", StringComparison.OrdinalIgnoreCase))
+            return new PricingImportSubmissionResult(false, null, "Credencial o ruta interna de importación de Pricing inválida.");
+
         using var message = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {
             Content = JsonContent.Create(request),
         };
 
+        message.Headers.Add("X-Pricing-Extraction-Import-Key", importKey);
         message.Headers.TryAddWithoutValidation(
             "X-Correlation-Id",
             request.Response.CorrelationId
@@ -106,7 +112,9 @@ public sealed class HttpPricingImportClient(
     )
     {
         var endpoint = ResolveLearningEndpoint(Math.Clamp(limit, 1, 50));
-        if (endpoint is null)
+        var learningKey = ReadDedicatedKey("Pricing:Internal:ExtractionLearningKey", "Pricing:Internal:ExtractionImportKey");
+        if (endpoint is null || learningKey is null || endpoint.Scheme is not ("http" or "https") ||
+            !string.Equals(endpoint.AbsolutePath.TrimEnd('/'), "/api/pricing/rate-import-batches/learning-context", StringComparison.OrdinalIgnoreCase))
         {
             return Array.Empty<PricingLearningExample>();
         }
@@ -118,7 +126,9 @@ public sealed class HttpPricingImportClient(
 
         try
         {
-            using var response = await httpClient.GetAsync(endpoint, timeout.Token);
+            using var message = new HttpRequestMessage(HttpMethod.Get, endpoint);
+            message.Headers.Add("X-Pricing-Extraction-Learning-Key", learningKey);
+            using var response = await httpClient.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning(
@@ -151,6 +161,15 @@ public sealed class HttpPricingImportClient(
             );
             return Array.Empty<PricingLearningExample>();
         }
+    }
+
+    private string? ReadDedicatedKey(string key, string otherKey)
+    {
+        var value = configuration[key];
+        return string.IsNullOrWhiteSpace(value) || value.Length < 32 ||
+            new[] { configuration[otherKey], configuration["INTERNAL_SERVICE_KEY"], configuration["InternalServices:ServiceKey"] }
+                .Any(other => string.Equals(value, other, StringComparison.Ordinal))
+            ? null : value;
     }
 
     private Uri? ResolveLearningEndpoint(int limit)

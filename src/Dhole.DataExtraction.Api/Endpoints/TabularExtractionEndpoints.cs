@@ -1,3 +1,4 @@
+using Dhole.DataExtraction.Api.Authorization;
 using Dhole.DataExtraction.Application.Abstractions.Extraction;
 using Dhole.DataExtraction.Contracts.Tabular;
 using Dhole.DataExtraction.Domain.Extraction.Enums;
@@ -19,7 +20,7 @@ public static class TabularExtractionEndpoints
             .WithTags("Tabular Extraction")
             .RequireAuthorization();
 
-        group.MapPost("/extract", ExtractAsync).DisableAntiforgery();
+        group.MapPost("/extract", ExtractAsync).DisableAntiforgery().RequireScope("dhole.data-extraction.tabular.extract");
 
         return app;
     }

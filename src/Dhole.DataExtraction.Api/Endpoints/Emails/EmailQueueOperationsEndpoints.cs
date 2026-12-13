@@ -1,4 +1,5 @@
 using System.Data;
+using Dhole.DataExtraction.Api.Authorization;
 using Dhole.DataExtraction.Api.Extensions;
 using Dhole.DataExtraction.Domain.Emails.Enums;
 using Dhole.DataExtraction.Persistence.DbContexts;
@@ -8,7 +9,7 @@ namespace Dhole.DataExtraction.Api.Endpoints.Emails;
 
 /// <summary>
 /// Read and administer durable email extraction jobs without manipulating Redis messages
-/// or bypassing the idempotent Pricing handoff. Operators must have AI operations scopes.
+/// or bypassing the idempotent Pricing handoff. Operators must have independent DataExtraction queue scopes.
 /// </summary>
 public static class EmailQueueOperationsEndpoints
 {
@@ -18,9 +19,9 @@ public static class EmailQueueOperationsEndpoints
             .WithTags("Email Queue Operations")
             .RequireAuthorization();
 
-        group.MapGet("/overview", OverviewAsync);
-        group.MapGet("/jobs", BrowseAsync);
-        group.MapPost("/jobs/{jobId:guid}/retry", RetryAsync);
+        group.MapGet("/overview", OverviewAsync).RequireScope(DataExtractorScopeNames.QueueOverviewView);
+        group.MapGet("/jobs", BrowseAsync).RequireScope(DataExtractorScopeNames.QueueJobsView);
+        group.MapPost("/jobs/{jobId:guid}/retry", RetryAsync).RequireScope(DataExtractorScopeNames.QueueJobsRetry);
         return app;
     }
 
@@ -29,7 +30,7 @@ public static class EmailQueueOperationsEndpoints
         ServiceDbContext db,
         CancellationToken cancellationToken)
     {
-        if (!HasScope(http, "ai.execution.view"))
+        if (!HasScope(http, DataExtractorScopeNames.QueueOverviewView))
             return Results.Forbid();
 
         var groups = await db.EmailExtractionJobs.AsNoTracking()
@@ -67,7 +68,7 @@ public static class EmailQueueOperationsEndpoints
         ServiceDbContext db,
         CancellationToken cancellationToken)
     {
-        if (!HasScope(http, "ai.execution.view"))
+        if (!HasScope(http, DataExtractorScopeNames.QueueJobsView))
             return Results.Forbid();
 
         var page = Math.Max(pageNumber ?? 1, 1);
@@ -156,7 +157,7 @@ public static class EmailQueueOperationsEndpoints
         ServiceDbContext db,
         CancellationToken cancellationToken)
     {
-        if (!HasScope(http, "ai.execution.cancel"))
+        if (!HasScope(http, DataExtractorScopeNames.QueueJobsRetry))
             return Results.Forbid();
 
         // Serialize competing manual retries, so a failed or reviewed job can only

@@ -1,3 +1,4 @@
+using Dhole.DataExtraction.Api.Authorization;
 using System.Security.Cryptography;
 using Dhole.DataExtraction.Application.Abstractions.Services;
 using Dhole.DataExtraction.Infrastructure.Documentation;
@@ -14,7 +15,7 @@ public static class LogisticsDocumentEndpoints
         app.MapPost("/api/data-extraction/documents/analyze", AnalyzeAsync)
             .WithTags("Logistics Documents")
             .RequireAuthorization()
-            .DisableAntiforgery();
+            .DisableAntiforgery().RequireScope("dhole.data-extraction.documents.analyze");
         return app;
     }
 
