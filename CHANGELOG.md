@@ -1,3 +1,7 @@
+## [3.0.0] - 2026-12-13 (breaking candidate batch 74)
+
+- Require an independent machine-only credential for environment reseed, rejecting shared legacy keys and mixed human credentials. Preserve migration, seed and response contracts. Auth secret provisioning and coordinated staging required.
+
 ## [2.2.0] - 2026-12-13 (candidate batch 70)
 
 - Authenticate Storage upload/download with distinct per-operation service credentials from protected configuration, disable redirects and fail closed when a credential is absent. Preserve multipart and storage references; provision matching secrets before coordinated staging deployment.
