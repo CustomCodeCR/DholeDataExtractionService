@@ -1,3 +1,7 @@
+## [5.0.1] - 2026-12-13 (reconciliation candidate)
+
+- Preserve master freshness, hosted exact-image build, host lease and deployment SLO; retain candidate environment preparation, granular queue and document authorization, and machine credential separation. CI and coordinated staging pending.
+
 ## [5.0.0] - 2026-12-13 (breaking candidate batch 91)
 
 - Separate execution, email job and AI request REST recovery gates; retain the legacy extraction-view requirement and unchanged snapshots. Validate Gateway subscription and recovery in staging.
@@ -26,6 +30,10 @@
 ## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
 
 - Breaking authorization: dedicated scopes for extraction queue overview, job listing and retry; remove AI permission reuse for these endpoints. Keep job state, serializable retry and Pricing duplicate prevention unchanged. Coordinated Auth/Web and staging required.
+
+## [1.9.4] - 2026-12-01
+
+- Selectively backport hosted exact-image builds, verified artifact download with retry, host lease, dedicated runner and SLO telemetry. Preserve existing master freshness and runtime gates.
 
 ## [1.9.3] - 2026-12-01
 
