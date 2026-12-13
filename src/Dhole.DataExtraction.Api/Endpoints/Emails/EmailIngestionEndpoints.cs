@@ -1,3 +1,4 @@
+using Dhole.DataExtraction.Api.Authorization;
 using System.Data;
 using Dhole.DataExtraction.Api.Extensions;
 using Dhole.DataExtraction.Application.Abstractions.Emails;
@@ -79,7 +80,7 @@ public static class EmailIngestionEndpoints
                 .ToListAsync(cancellationToken);
 
             return Results.Ok(new { pageNumber = page, pageSize = size, total, items });
-        });
+        }).RequireScope("dhole.data-extraction.email-accounts.view");
 
         group.MapPost("/accounts", async (
             UpsertEmailAccountRequest request,
@@ -116,7 +117,7 @@ public static class EmailIngestionEndpoints
             dbContext.EmailIngestionAccounts.Add(account);
             await dbContext.SaveChangesAsync(cancellationToken);
             return Results.Created($"/api/data-extraction/email/accounts/{account.Id}", new { account.Id });
-        });
+        }).RequireScope("dhole.data-extraction.email-accounts.create");
 
         group.MapPut("/accounts/{id:guid}", async (
             Guid id,
@@ -160,7 +161,7 @@ public static class EmailIngestionEndpoints
 
             await dbContext.SaveChangesAsync(cancellationToken);
             return Results.Ok(new { account.Id });
-        });
+        }).RequireScope("dhole.data-extraction.email-accounts.edit");
 
         group.MapPatch("/accounts/{id:guid}/active", async (
             Guid id,
@@ -179,7 +180,7 @@ public static class EmailIngestionEndpoints
             account.SetActive(request.IsActive, httpContext.GetCurrentUserId());
             await dbContext.SaveChangesAsync(cancellationToken);
             return Results.Ok(new { account.Id, account.IsActive });
-        });
+        }).RequireScope("dhole.data-extraction.email-accounts.set-active");
 
         group.MapDelete("/accounts/{id:guid}", async (
             Guid id,
@@ -197,7 +198,7 @@ public static class EmailIngestionEndpoints
             account.Delete(httpContext.GetCurrentUserId());
             await dbContext.SaveChangesAsync(cancellationToken);
             return Results.NoContent();
-        });
+        }).RequireScope("dhole.data-extraction.email-accounts.delete");
 
         group.MapGet("/messages", async (
             int? pageNumber,
@@ -257,7 +258,7 @@ public static class EmailIngestionEndpoints
                 .ToListAsync(cancellationToken);
 
             return Results.Ok(new { pageNumber = page, pageSize = size, total, items });
-        });
+        }).RequireScope("dhole.data-extraction.email-messages.view");
 
         group.MapGet("/pricing-imports/{pricingImportBatchId:guid}/source", async (
             Guid pricingImportBatchId,
@@ -309,7 +310,7 @@ public static class EmailIngestionEndpoints
                 rawEmailStoragePath = message.RawEmailStoragePath,
                 message.ReceivedAt,
             });
-        });
+        }).RequireScope("dhole.data-extraction.pricing-imports.view-email-source");
 
         group.MapGet("/messages/{id:guid}", async (
             Guid id,
@@ -390,7 +391,7 @@ public static class EmailIngestionEndpoints
                 attachments,
                 jobs
             ));
-        });
+        }).RequireScope("dhole.data-extraction.email-messages.view-detail");
 
         group.MapPost("/messages/{id:guid}/ignore", async (
             Guid id,
@@ -409,7 +410,7 @@ public static class EmailIngestionEndpoints
             message.MarkIgnored(request.Reason, httpContext.GetCurrentUserId());
             await dbContext.SaveChangesAsync(cancellationToken);
             return Results.Ok(new { message.Id, status = message.Status.ToString() });
-        });
+        }).RequireScope("dhole.data-extraction.email-messages.ignore");
 
         group.MapPost("/messages/{id:guid}/reprocess", async (
             Guid id,
@@ -580,7 +581,7 @@ public static class EmailIngestionEndpoints
                 $"/api/data-extraction/email/messages/{message.Id}",
                 new { message.Id, queuedJobs }
             );
-        });
+        }).RequireScope("dhole.data-extraction.email-messages.reprocess");
 
         group.MapPost("/extraction-jobs/{jobId:guid}/send-to-pricing", async (
             Guid jobId,
@@ -790,7 +791,7 @@ public static class EmailIngestionEndpoints
                     status = EmailExtractionJobStatus.AwaitingPricing.ToString(),
                 }
             );
-        });
+        }).RequireScope("dhole.data-extraction.email-extractions.send-to-pricing");
 
         group.MapGet("/extraction-jobs", async (
             int? pageNumber,
@@ -845,7 +846,7 @@ public static class EmailIngestionEndpoints
                 .ToListAsync(cancellationToken);
 
             return Results.Ok(new { pageNumber = page, pageSize = size, total, items });
-        });
+        }).RequireScope("dhole.data-extraction.email-extractions.view");
 
         return app;
     }

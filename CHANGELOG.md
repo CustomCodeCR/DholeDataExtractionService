@@ -1,3 +1,7 @@
+## [4.0.0] - 2026-12-13 (breaking candidate batch 90)
+
+- Fourteen authenticated-only email and document operations now require distinct scopes. Preserve handlers, Outbox and extraction contracts. Explicit grant provisioning, consumer audit, CI and staging required.
+
 ## [3.0.1] - 2026-12-13 (batch 74 test correction)
 
 - Align recovery authorization tests with the existing integration test project and framework. No runtime contract change.
