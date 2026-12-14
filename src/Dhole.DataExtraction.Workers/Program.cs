@@ -57,6 +57,9 @@ var emailIngestionEnabled = DataExtractionEnvironmentConfiguration.IsEmailIngest
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddDataExtractionWorker(builder.Configuration);
 
+Dhole.WorkerHealth.WorkerReadiness.Install(builder.Services, "dataExtraction-workers");
+Dhole.WorkerHealth.OutboxReadiness.Install(builder.Services, builder.Configuration);
+Dhole.WorkerHealth.StreamReadiness.Install(builder.Services, builder.Configuration);
 var host = builder.Build();
 
 // Always keep schema and the env-backed account synchronized. The enabled flag only
