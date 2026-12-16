@@ -58,11 +58,9 @@ internal sealed class StorageServiceClient(
             );
         }
 
-        using var response = await httpClient.PostAsync(
-            "api/v1/storage/files",
-            form,
-            cancellationToken
-        );
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/v1/storage/files") { Content = form };
+        AddStorageCredential(request, "Upload");
+        using var response = await httpClient.SendAsync(request, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -102,11 +100,9 @@ internal sealed class StorageServiceClient(
     )
     {
         var fileId = ParseStorageReference(storageReference);
-        using var response = await httpClient.GetAsync(
-            $"api/v1/storage/files/{fileId:D}/content",
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken
-        );
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"api/v1/storage/files/{fileId:D}/content");
+        AddStorageCredential(request, "Download");
+        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -117,6 +113,14 @@ internal sealed class StorageServiceClient(
         }
 
         return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+    }
+
+    private void AddStorageCredential(HttpRequestMessage request, string operation)
+    {
+        var key = configuration[$"StorageService:{operation}Key"];
+        if (string.IsNullOrWhiteSpace(key) || key.Length < 32)
+            throw new InvalidOperationException($"StorageService:{operation}Key must be configured.");
+        request.Headers.Add("X-Storage-DataExtraction-Key", key);
     }
 
     private static Guid ParseStorageReference(string storageReference)

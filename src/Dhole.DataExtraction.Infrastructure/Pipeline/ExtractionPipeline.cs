@@ -125,7 +125,6 @@ public sealed class ExtractionPipeline(
                 request.RequestedBy
             );
 
-
             var extractor = extractorFactory.GetExtractor(file.SourceFileType);
             var document = await extractor.ExtractAsync(
                 new DocumentExtractionInput(

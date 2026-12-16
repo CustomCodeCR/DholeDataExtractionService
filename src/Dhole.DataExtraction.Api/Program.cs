@@ -1,4 +1,5 @@
 using CustomCodeFramework.Core.Abstractions;
+using Dhole.DataExtraction.Api.Authorization;
 using Dhole.DataExtraction.Api.Endpoints;
 using Dhole.DataExtraction.Api.Endpoints.Emails;
 using Dhole.DataExtraction.Api.Endpoints.Internal;
@@ -14,6 +15,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
+// Match the finite ecosystem header budget for granular JWT claims.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestHeadersTotalSize = 128 * 1024;
+    options.Limits.Http2.MaxRequestHeaderFieldSize = 128 * 1024;
+});
 
 // Docker loads flat variables from /opt/dhole/.env or /opt/dhole/.env.staging.
 // Map the DataExtraction aliases before any service reads the nested configuration.
@@ -130,6 +137,7 @@ app.MapInternalAiEmailRequestEndpoints();
 app.MapInternalEnvironmentRecoveryEndpoints();
 app.MapTabularExtractionEndpoints();
 app.MapLogisticsDocumentEndpoints();
+app.MapRealtimeAccessEndpoints();
 
 app.MapGrpcService<DataExtractionGrpcService>();
 
@@ -146,6 +154,28 @@ using (var scope = app.Services.CreateScope())
         await EmailIngestionAccountSeeder.SynchronizeAsync(dbContext, builder.Configuration);
     }
 }
+
+// Dhole API Manager: authenticated runtime inventory, not a public proxy.
+app.MapGet("/api/internal/third-party-route-catalog", (HttpContext http) =>
+{
+    if (!RouteCatalogAuthorization.Allows(http)) return (IResult)Results.StatusCode(StatusCodes.Status403Forbidden);
+    var routes = new List<object>();
+    foreach (var source in ((Microsoft.AspNetCore.Routing.IEndpointRouteBuilder)app).DataSources)
+        foreach (var endpoint in source.Endpoints.OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>())
+        {
+            var methods = endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods;
+            if (methods is null || endpoint.RoutePattern.RawText is not { } path) continue;
+            foreach (var method in methods)
+                if (method is "GET" or "POST" or "PUT" or "PATCH" or "DELETE")
+                    routes.Add(new { method, path = "/" + path.TrimStart('/') });
+        }
+    return (IResult)Results.Ok(routes);
+}).RequireAuthorization().ExcludeFromDescription();
+
+
+
+
+
 
 app.Run();
 

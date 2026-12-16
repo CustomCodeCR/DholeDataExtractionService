@@ -8,7 +8,8 @@ namespace Dhole.DataExtraction.Api.Endpoints.Internal;
 
 public static class InternalEnvironmentRecoveryEndpoints
 {
-    private const string ServiceKeyHeader = "X-Internal-Service-Key";
+    public const string Scope = "dhole.data-extraction.internal.environment-reseed";
+    public const string ServiceKeyHeader = "X-DataExtraction-Environment-Reseed-Key";
 
     public static IEndpointRouteBuilder MapInternalEnvironmentRecoveryEndpoints(
         this IEndpointRouteBuilder app
@@ -67,21 +68,23 @@ public static class InternalEnvironmentRecoveryEndpoints
         );
     }
 
-    private static bool HasValidServiceKey(HttpContext httpContext, IConfiguration configuration)
+    public static bool HasValidServiceKey(HttpContext httpContext, IConfiguration configuration)
     {
-        var expected = configuration["INTERNAL_SERVICE_KEY"]
-            ?? configuration["InternalServices:ServiceKey"];
-        var provided = httpContext.Request.Headers[ServiceKeyHeader].FirstOrDefault();
-
-        if (string.IsNullOrWhiteSpace(expected) || string.IsNullOrWhiteSpace(provided))
-        {
+        if (httpContext.User.Identity?.IsAuthenticated == true ||
+            httpContext.Request.Headers.ContainsKey("Authorization") ||
+            httpContext.Request.Headers.ContainsKey("X-Internal-Service-Key"))
             return false;
-        }
 
-        var expectedBytes = Encoding.UTF8.GetBytes(expected);
-        var providedBytes = Encoding.UTF8.GetBytes(provided);
+        var expected = configuration["DataExtraction:Internal:EnvironmentReseedKey"];
+        var provided = httpContext.Request.Headers[ServiceKeyHeader];
+        if (string.IsNullOrWhiteSpace(expected) || expected.Length < 32 ||
+            provided.Count != 1 || string.IsNullOrWhiteSpace(provided[0]) ||
+            new[] { configuration["INTERNAL_SERVICE_KEY"], configuration["InternalServices:ServiceKey"] }
+                .Any(key => string.Equals(key, expected, StringComparison.Ordinal)))
+            return false;
 
-        return expectedBytes.Length == providedBytes.Length
-            && CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes);
+        return CryptographicOperations.FixedTimeEquals(
+            SHA256.HashData(Encoding.UTF8.GetBytes(expected)),
+            SHA256.HashData(Encoding.UTF8.GetBytes(provided[0]!)));
     }
 }
