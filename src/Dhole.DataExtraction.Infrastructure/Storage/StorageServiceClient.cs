@@ -117,10 +117,7 @@ internal sealed class StorageServiceClient(
 
     private void AddStorageCredential(HttpRequestMessage request, string operation)
     {
-        var key = configuration[$"StorageService:{operation}Key"];
-        if (string.IsNullOrWhiteSpace(key) || key.Length < 32)
-            throw new InvalidOperationException($"StorageService:{operation}Key must be configured.");
-        request.Headers.Add("X-Storage-DataExtraction-Key", key);
+        request.Headers.Add("X-Storage-DataExtraction-Key", StorageServiceCredentials.RequireKey(configuration, operation));
     }
 
     private static Guid ParseStorageReference(string storageReference)

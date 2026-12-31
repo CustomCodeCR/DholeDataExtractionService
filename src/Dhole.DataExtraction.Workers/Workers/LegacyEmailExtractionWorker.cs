@@ -9,6 +9,7 @@ using Dhole.DataExtraction.Domain.Emails.Enums;
 using Dhole.DataExtraction.Domain.Extraction.Enums;
 using Dhole.DataExtraction.Infrastructure.Email;
 using Dhole.DataExtraction.Infrastructure.Files;
+using Dhole.DataExtraction.Infrastructure.Storage;
 using Dhole.DataExtraction.Persistence.DbContexts;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,6 +35,12 @@ internal sealed class LegacyEmailExtractionWorker(
                 "{WorkerName} está desactivado por EmailIngestion:Enabled=false.",
                 Name
             );
+            return;
+        }
+
+        if (StorageServiceCredentials.GetError(configuration) is { } error)
+        {
+            logger.LogWarning("{StorageConfigurationError}", error);
             return;
         }
 
