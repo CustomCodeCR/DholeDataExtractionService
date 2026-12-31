@@ -1,7 +1,9 @@
 using CustomCodeFramework.Messaging.Inbox;
 using CustomCodeFramework.Messaging.Outbox;
 using Dhole.DataExtraction.Domain.Emails.Enums;
+using Dhole.DataExtraction.Infrastructure.Storage;
 using Dhole.DataExtraction.Persistence.DbContexts;
+using Dhole.DataExtraction.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -17,6 +19,10 @@ internal sealed class AsyncEmailBacklogHealthCheck(
         CancellationToken cancellationToken = default
     )
     {
+        if (DataExtractionEnvironmentConfiguration.IsEmailIngestionEnabled(configuration)
+            && StorageServiceCredentials.GetError(configuration) is { } error)
+            return HealthCheckResult.Degraded(error);
+
         var statuses = await dbContext.EmailExtractionJobs
             .AsNoTracking()
             .Where(job => !job.IsDeleted)
