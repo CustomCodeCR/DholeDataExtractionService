@@ -14,6 +14,7 @@ using Dhole.DataExtraction.Domain.Emails.Enums;
 using Dhole.DataExtraction.Domain.Extraction.Enums;
 using Dhole.DataExtraction.Infrastructure.Email;
 using Dhole.DataExtraction.Infrastructure.Files;
+using Dhole.DataExtraction.Infrastructure.Storage;
 using Dhole.DataExtraction.Infrastructure.Markdown;
 using Dhole.DataExtraction.Persistence.DbContexts;
 using Microsoft.EntityFrameworkCore;
@@ -72,6 +73,12 @@ internal sealed class EmailExtractionWorker(
                 "{WorkerName} está desactivado por AI:AsyncEmail:Enabled=false.",
                 Name
             );
+            return;
+        }
+
+        if (StorageServiceCredentials.GetError(configuration) is { } error)
+        {
+            logger.LogWarning("{StorageConfigurationError}", error);
             return;
         }
 
@@ -530,7 +537,13 @@ internal sealed class EmailExtractionWorker(
                 {
                     // Stop retry storms after a bounded number of actual extractions.
                     // The source and failed job remain available for manual recovery.
-                    if (job.AttemptCount >= maximumAutomaticAttempts)
+                    var failedBeforeReadingAttachment =
+                        job.LastErrorCode == "DataExtraction.AsyncEmailPreparationFailed"
+                        && job.ErrorMessage == "StorageService:DownloadKey must be configured."
+                        && job.EmailAttachmentId.HasValue
+                        && !job.AiRequestId.HasValue
+                        && !job.ExtractionExecutionId.HasValue;
+                    if (!failedBeforeReadingAttachment && job.AttemptCount >= maximumAutomaticAttempts)
                         continue;
 
                     // Content already extracted correctly but requiring a commercial
@@ -552,7 +565,8 @@ internal sealed class EmailExtractionWorker(
                     var delayMinutes = Math.Min(
                         (long)maxDelayMinutes,
                         (long)baseDelayMinutes * delayFactor);
-                    if ((job.FinishedAt ?? job.CreatedAtUtc).AddMinutes(delayMinutes) > now)
+                    if (!failedBeforeReadingAttachment
+                        && (job.FinishedAt ?? job.CreatedAtUtc).AddMinutes(delayMinutes) > now)
                         continue;
 
                     var message = await dbContext.EmailMessages.FirstOrDefaultAsync(
@@ -602,7 +616,10 @@ internal sealed class EmailExtractionWorker(
                     if (alreadySent)
                         continue;
 
-                    job.ScheduleAutomaticReprocess(now);
+                    if (failedBeforeReadingAttachment)
+                        job.Retry();
+                    else
+                        job.ScheduleAutomaticReprocess(now);
                     messageIds.Add(job.EmailMessageId);
                     scheduled++;
                 }

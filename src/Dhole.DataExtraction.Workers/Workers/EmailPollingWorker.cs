@@ -7,6 +7,7 @@ using Dhole.DataExtraction.Domain.Emails;
 using Dhole.DataExtraction.Domain.Emails.Entities;
 using Dhole.DataExtraction.Domain.Extraction.Enums;
 using Dhole.DataExtraction.Infrastructure.Files;
+using Dhole.DataExtraction.Infrastructure.Storage;
 using Dhole.DataExtraction.Persistence.DbContexts;
 using Microsoft.EntityFrameworkCore;
 
@@ -245,6 +246,9 @@ internal sealed class EmailPollingWorker(
         CancellationToken cancellationToken
     )
     {
+        if (StorageServiceCredentials.GetError(configuration) is { } error)
+            throw new InvalidOperationException(error);
+
         var password = secretResolver.ResolvePassword(account);
         var messages = await emailReader.ReadNewMessagesAsync(
             account,
