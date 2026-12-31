@@ -1,3 +1,7 @@
+## [5.0.5] - 2026-12-31
+
+- Valida las credenciales de Storage antes de sincronizar o extraer correos y recupera los trabajos de adjuntos afectados por la falta de la clave de descarga.
+
 ## [5.0.4] - 2026-12-15
 
 - Align component and native build metadata with coordinated Dhole 7.9.5 recovery; preserve existing application behavior and require CI/staging before production promotion.
